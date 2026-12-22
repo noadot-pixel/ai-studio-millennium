@@ -1,0 +1,35 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 파이썬 문법 체크 (py_compile)
+        run: |
+          find . -name "*.py" -not -path "./.git/*" -print0 \
+            | xargs -0 -n1 python -m py_compile
+
+      - name: 비밀값 유출 스캔
+        run: python .github/scripts/secret_scan.py
+
+      - name: 데이터 파일 목적(purpose) 검증
+        run: python .github/scripts/validate_data_files.py
+
+      - name: 테스트 (있으면)
+        run: |
+          if find . -type d -name tests -not -path "./.git/*" | grep -q .; then
+            pip install -r requirements.txt pytest
+            pytest
+          else
+            echo "tests/ 폴더가 없어서 건너뜀"
+          fi

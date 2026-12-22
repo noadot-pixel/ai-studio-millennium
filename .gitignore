@@ -1,0 +1,57 @@
+# 비밀값 - 토큰/API 키
+.env
+.env.*
+
+# 대용량/재설치 가능/캐시성 디렉터리 - 코드가 아니라 실행 환경 산출물
+venv/
+__pycache__/
+*.pyc
+codex_home_*/
+.gemini/
+
+# 설계 봇/운영 봇의 Claude 인증 - 공용 영역(claude_shared_auth/)에 진짜 로그인 파일이 있고,
+# 개인 영역(claude_home_*/)은 그걸 가리키는 심볼릭 링크 + 각 봇의 세션/설정. 전부 비밀값이거나
+# 재생성 가능한 실행 상태라 .env와 같은 이유로 추적 안 함.
+claude_shared_auth/
+claude_home_*/
+
+# 파일 기반 에러 로그 - journald가 유실될 때를 대비한 보관용. 과거 프롬프트 전문이 섞일 수
+# 있어 커밋 금지(비밀 유출 방지 원칙은 FORUM_POST 실패 로그와 동일).
+logs/
+
+# 각 봇의 개인 작업 공간(스크래치) - 게임/프로젝트 산출물이 아니라 잡담·테스트용
+workspace_noa/
+workspace_yuuka/
+workspace_koyuki/
+
+# 패치 전 백업 파일 - git이 있으니 이제 필요 없음(히스토리로 대체)
+*.bak
+*.bak*
+
+# 포럼 내용을 봇이 읽도록 자동 동기화하는 사본(원본은 디스코드 포럼) - 다시 만들 수 있으니 추적 안 함
+projects/*/forum/
+
+# /개발시작 승인 마커 - 로컬 승인 상태일 뿐 코드가 아님
+projects/*/.dev_unlocked
+
+# 봇이 매 턴 자동으로 쌓는 작업 기록/커서/담당 - 실행 중 생기는 로컬 상태(STATUS.md 자체는 추적)
+projects/*/.worklog/
+
+# 스튜디오 런타임 상태(이벤트 DB, 채널 id 표) - 서버 로컬 상태라 추적 안 함
+runtime/
+
+# 공유 상태 파일 잠금(실행 중 임시)
+projects/*/state/*.lock
+projects/*/state/*.tmp
+
+# 각자 정하는 스튜디오 설정(봇 이름·호칭·페르소나 경로) - 예시는 studio.example.json
+studio.json
+# 개인 페르소나(말투·캐릭터) - 공개 저장소엔 템플릿(personas/example.md)만 둔다
+personas/local/
+
+# 프로젝트 산출물은 각자의 것 - 저장소엔 안내(projects/README.md)만
+projects/*
+!projects/README.md
+
+# 설치 마법사 진행 상태(재개용)
+.setup_state.json

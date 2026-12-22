@@ -1,0 +1,10 @@
+{
+  "human_title": "사용자",
+  "roles": {
+    "planner":   {"name": "기획봇", "engine": "codex",  "persona": null, "service": "ai-studio-planner"},
+    "architect": {"name": "설계봇", "engine": "claude", "persona": null, "service": "ai-studio-architect"},
+    "docs":      {"name": "문서봇", "engine": "gemini", "persona": null, "service": "ai-studio-docs"},
+    "ops":       {"name": "운영봇", "engine": "code",   "persona": null, "service": "ai-studio-ops"}
+  },
+  "extra_services": {}
+}
