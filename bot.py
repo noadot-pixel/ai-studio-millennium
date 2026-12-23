@@ -17,6 +17,7 @@ import conductor
 import discord_layout
 import shared_state
 import stage1_notes
+import quota_status
 import studio_config
 import studio_events
 import worklog
@@ -668,6 +669,7 @@ if LLM_PROVIDER == "claude":
         AssistantMessage,
         ClaudeAgentOptions,
         ClaudeSDKClient,
+        RateLimitEvent,
         TextBlock,
         create_sdk_mcp_server,
         query,
@@ -728,7 +730,12 @@ if LLM_PROVIDER == "claude":
         )
         texts = []
         async for message in query(prompt=prompt, options=options):
-            if isinstance(message, AssistantMessage):
+            if isinstance(message, RateLimitEvent):  # 상태 표시줄용 한도 기록(quota_status.py)
+                try:
+                    quota_status.record_claude(ROLE, message.rate_limit_info)
+                except Exception as e:
+                    print(f"[{BOT_NAME}] 한도 기록 실패: {e}", flush=True)
+            elif isinstance(message, AssistantMessage):
                 for block in message.content:
                     if isinstance(block, TextBlock):
                         texts.append(block.text)
@@ -919,6 +926,7 @@ def apply_item_done(project_path, text):
 # 중복이기 때문. LLM 요약은 어긋날 수 있으니 원본은 turns.jsonl이고 STATUS.md는 그 위의 편의용이다.
 SUMMARY_TICK = 300  # 초
 _summary_task = None
+_quota_task = None
 _summary_running = set()
 _summary_fail = {}  # 프로젝트 -> (연속 실패 수, 다시 시도해도 되는 monotonic 시각)
 
@@ -1253,6 +1261,23 @@ if ROLE == "architect":
                         await interaction.channel.send(reply)
 
 
+QUOTA_STATUS_INTERVAL = 300  # 초
+
+
+async def quota_status_loop():
+    """한도 사용량을 봇 상태 표시줄(프로필의 짧은 문구)에 보여 준다. 읽을 값이 없는 엔진은 건드리지 않는다."""
+    last = None
+    while True:
+        try:
+            text = quota_status.status_for(LLM_PROVIDER, ROLE, os.getenv("CODEX_HOME"))
+            if text and text != last:
+                await client.change_presence(activity=discord.CustomActivity(name=text))
+                last = text
+        except Exception as e:  # 상태 표시 실패가 봇 동작에 영향을 주면 안 된다
+            print(f"[{BOT_NAME}] 한도 상태 갱신 실패: {e}", flush=True)
+        await asyncio.sleep(QUOTA_STATUS_INTERVAL)
+
+
 @client.event
 async def on_ready():
     global SYSTEM_PROMPT
@@ -1272,8 +1297,9 @@ async def on_ready():
             n = worklog.sweep_stale(os.path.join(PROJECTS_DIR, name), BOT_NAME)
             if n:
                 print(f"[{BOT_NAME}] '{name}'에서 끊긴 작업 {n}건을 중단으로 기록", flush=True)
-    global _summary_task, _grant_task
+    global _summary_task, _grant_task, _quota_task
     if _summary_task is None:  # on_ready는 재연결 때마다 다시 불릴 수 있다
+        _quota_task = asyncio.create_task(quota_status_loop())
         _summary_task = asyncio.create_task(status_summary_loop())
     if _grant_task is None and BOT_NAME in conductor.SPEAKERS:
         _grant_task = asyncio.create_task(grant_loop())
