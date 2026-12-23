@@ -50,5 +50,15 @@ def test_claude_roundtrip_and_stale(tmp_path, monkeypatch):
     assert q.claude_windows("architect", now=NOW + 20) == {"5h": 0, "주간": 0}
 
 
+def test_claude_reads_unified_windows_from_raw(tmp_path, monkeypatch):
+    monkeypatch.setattr(q, "HERE", str(tmp_path))
+    raw = {"rateLimitType": "five_hour", "unifiedWindows": {
+        "five_hour": {"utilization": 0.03, "resetsAt": NOW + 10},
+        "seven_day": {"utilization": 0, "resetsAt": NOW + 10}}}
+    info = SimpleNamespace(raw=raw, rate_limit_type="five_hour", utilization=None, resets_at=NOW + 10)
+    q.record_claude("architect", info)
+    assert q.status_for("claude", "architect", now=NOW) == "5h 3% · 주간 0%"
+
+
 def test_engines_without_data_leave_status_alone():
     assert q.status_for("gemini", "docs") is None and q.status_for("code", "ops") is None

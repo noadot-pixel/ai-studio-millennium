@@ -73,9 +73,19 @@ def claude_store_path(role):
 
 
 def record_claude(role, info, now=None):
-    """RateLimitEvent.rate_limit_info -> 파일. 창 종류별로 마지막 값만 남긴다."""
-    label = CLAUDE_LABELS.get(getattr(info, "rate_limit_type", None))
-    if not label or info.utilization is None:
+    """RateLimitEvent.rate_limit_info -> 파일. 이벤트의 raw.unifiedWindows에 5시간·주간 값이 함께 들어 있다
+    (SDK의 utilization 필드는 비어 있는 경우가 많아서 raw를 읽는다)."""
+    windows = (getattr(info, "raw", None) or {}).get("unifiedWindows") or {}
+    found = {}
+    for typ, label in CLAUDE_LABELS.items():
+        w = windows.get(typ)
+        if w and w.get("utilization") is not None:
+            found[label] = {"used": w["utilization"] * 100, "resets_at": w.get("resetsAt")}
+    if not found:  # 예전 형식: 이벤트 자체의 창 하나
+        label = CLAUDE_LABELS.get(getattr(info, "rate_limit_type", None))
+        if label and getattr(info, "utilization", None) is not None:
+            found[label] = {"used": info.utilization * 100, "resets_at": info.resets_at}
+    if not found:
         return
     path = claude_store_path(role)
     try:
@@ -83,7 +93,7 @@ def record_claude(role, info, now=None):
             data = json.load(f)
     except (OSError, ValueError):
         data = {}
-    data[label] = {"used": info.utilization * 100, "resets_at": info.resets_at}
+    data.update(found)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w", encoding="utf-8") as f:
         json.dump(data, f)
